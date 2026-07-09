@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Rewrote the README: describes the Voice of India (VoI) benchmark context and
+  adds citations for the VoI paper and the original OIWER formulation.
+- Bumped `pyo3` 0.24 → 0.29 (fixes the `nth`/`nth_back` out-of-bounds-read
+  advisory; no API or behaviour change).
+- CI: build/install with `pip install .` instead of `maturin develop` (no
+  virtualenv on the runner), and upgraded GitHub Actions to their Node 24
+  majors to clear the Node 20 deprecation warnings.
+
 ## [0.1.0] - 2026-07-09
 
 ### Added
