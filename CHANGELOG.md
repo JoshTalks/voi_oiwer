@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Updated the PyPI project summary (`description`) to reference the Voice of
+  India (VoI) ASR benchmark.
+
 ## [0.1.1] - 2026-07-09
 
 ### Changed
