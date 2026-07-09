@@ -21,6 +21,9 @@ venv/
 /wheels
 *.whl
 
+# uv (ephemeral env + lockfile; not part of the distributed package)
+uv.lock
+
 # dev-only data (never committed)
 opensource_set_1_5_hr_master.jsonl
 
