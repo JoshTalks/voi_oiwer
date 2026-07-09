@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "voi_oiwer"
-version = "0.1.1"
+version = "0.1.2"
 description = "Official scorer for the Voice of India (VoI) ASR benchmark — Orthographically Informed WER with a fast Rust core"
 readme = "README.md"
 requires-python = ">=3.8"
