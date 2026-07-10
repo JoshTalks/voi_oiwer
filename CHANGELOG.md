@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-07-10
+
 ### Changed
 - Performance: the `refine_sentence` normalization table is now built once at
   import instead of being reconstructed on every call. Normalization is ~1.6x
@@ -41,7 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Golden test suite; validated bit-for-bit against the reference
   implementation across 14,714 lattices in 15 languages.
 
-[Unreleased]: https://github.com/JoshTalks/voi_oiwer/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/JoshTalks/voi_oiwer/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/JoshTalks/voi_oiwer/releases/tag/v0.1.3
 [0.1.2]: https://github.com/JoshTalks/voi_oiwer/releases/tag/v0.1.2
 [0.1.1]: https://github.com/JoshTalks/voi_oiwer/releases/tag/v0.1.1
 [0.1.0]: https://github.com/JoshTalks/voi_oiwer/releases/tag/v0.1.0
