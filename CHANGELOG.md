@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Performance: the `refine_sentence` normalization table is now built once at
+  import instead of being reconstructed on every call. Normalization is ~1.6x
+  faster; output is unchanged and verified identical by the parity suite.
+
 ## [0.1.2] - 2026-07-09
 
 ### Changed

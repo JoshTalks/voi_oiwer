@@ -78,7 +78,10 @@ def normalize_sentence(sentence, lang_code):
     return normalized_sentence
 
 
-def refine_sentence(sentence):
+def _build_refine_table():
+    # Assembled from constants only, so the resulting translation table is
+    # identical on every build. Run once at import (see _REFINE_TABLE below)
+    # instead of on every refine_sentence call.
     replacements = {
         '॥': ' ',  # ॥
         '।': ' ',  # ।
@@ -108,12 +111,18 @@ def refine_sentence(sentence):
         if char not in replacements:
             replacements[char] = ' '
 
-    translation_table = str.maketrans(replacements)
+    return str.maketrans(replacements)
+
+
+# Built once at import; refine_sentence just applies it.
+_REFINE_TABLE = _build_refine_table()
+
+
+def refine_sentence(sentence):
     try:
-        ref_sent = sentence.translate(translation_table)
+        return sentence.translate(_REFINE_TABLE)
     except Exception:
-        ref_sent = ""
-    return ref_sent
+        return ""
 
 
 def standardize_hypothesis(hypothesis, iso_code):
