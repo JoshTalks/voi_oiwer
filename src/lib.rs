@@ -1,18 +1,17 @@
-//! Exact Rust port of the OIWER DP alignment core.
+//! OIWER DP alignment core.
 //!
-//! This ports the compute half of `oiwer_core_updated.oiwer` verbatim:
-//! phrase-reference expansion, the lattice-aware edit-distance DP + backtrace,
-//! and the span-merge post-processing. Normalization stays in Python.
+//! Implements the compute half of `oiwer`: phrase-reference expansion, the
+//! lattice-aware edit-distance DP and backtrace, and the span-merge
+//! post-processing. Normalization is handled in Python.
 //!
-//! The Python side hands us the ALREADY-normalized `hypothesis` (a list of
-//! words) and `standardized_reference_lists` (a list of variation lists). We
-//! return everything `oiwer()` computes except `standardized_reference_lists`
-//! itself, which the Python wrapper appends unchanged.
+//! The Python side passes an already-normalized `hypothesis` (a list of words)
+//! and `standardized_reference_lists` (a list of variation lists), and receives
+//! everything `oiwer()` computes except `standardized_reference_lists` itself,
+//! which the Python wrapper appends unchanged.
 //!
-//! Semantics are kept bit-identical to the reference implementation, including
-//! tie-breaking order (substitution/match > insertion > deletion in backtrace),
-//! first-min variation selection in the DP, and the `np.inf` behaviour for
-//! empty variation slots (represented here by the `INF` sentinel).
+//! Backtrace tie-breaking is substitution/match > insertion > deletion, the DP
+//! selects the first minimal variation, and empty variation slots use the `INF`
+//! sentinel.
 
 use pyo3::prelude::*;
 
@@ -29,7 +28,7 @@ struct Cell {
 
 impl Default for Cell {
     fn default() -> Self {
-        // Mirrors np.zeros(...) defaults for the structured B array.
+        // Zero-initialized defaults for the backtrace matrix.
         Cell {
             del: false,
             sub: false,
@@ -62,7 +61,7 @@ struct CoreResult {
 
 fn oiwer_core(hypothesis: Vec<String>, standardized_reference_lists: Vec<Vec<String>>) -> CoreResult {
     // ------------------------------------------------------------------
-    // 1. Expand phrase references to word level (exact port).
+    // 1. Expand phrase references to word level.
     // ------------------------------------------------------------------
     let mut expanded_reference_list: Vec<Vec<String>> = Vec::new();
     let mut expanded_reference_map: Vec<[i64; 3]> = Vec::new();
@@ -355,8 +354,8 @@ fn oiwer_core(hypothesis: Vec<String>, standardized_reference_lists: Vec<Vec<Str
 /// Python entry point. Returns
 /// `(oiwer_score, final_h, final_r, final_ops, (i, d, s),
 ///   total_reference_words, final_metadata)`.
-/// The Python wrapper appends `standardized_reference_lists` to match the
-/// original 8-tuple return signature.
+/// The Python wrapper appends `standardized_reference_lists` to complete the
+/// 8-tuple return signature.
 #[allow(clippy::type_complexity)]
 #[pyfunction]
 fn compute(

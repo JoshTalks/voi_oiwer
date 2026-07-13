@@ -1,12 +1,9 @@
 """Normalization layer for OIWER.
 
-This is a faithful copy of the normalization from the original
-``oiwer_core_updated.py`` (``lang_codes``, ``clean_lattice``,
-``refine_sentence``, ``normalize_sentence``), with one performance-only change:
-the ``IndicNormalizerFactory`` and the per-language normalizer are built once
-and cached, instead of being rebuilt on every call. The normalizer is
-deterministic and stateless per call, so cached output is identical to the
-original -- the parity test asserts this.
+Provides ``lang_codes``, ``clean_lattice``, ``refine_sentence``,
+``normalize_sentence`` and the ``standardize_*`` helpers. The
+``IndicNormalizerFactory`` and per-language normalizers are built once and
+cached; normalization is deterministic and stateless per call.
 """
 import re
 import string
@@ -40,14 +37,15 @@ lang_codes = {
     'bhojpuri': 'hi',
 }
 
-# Languages for which indicnlp normalization is skipped (matches the original).
+# Languages for which indicnlp normalization is skipped.
 SKIP_NORMALIZATION = {'ur', 'kok', 'mai', 'doi', 'sat', 'mni', 'brx', 'ks'}
 
-# --- cached normalizers (perf-only; output identical to rebuilding each call) ---
+# Cached per-language normalizers.
 _FACTORY = IndicNormalizerFactory()
 _NORMALIZER_CACHE = {}
-# Constant translation table used by normalize_sentence (built once).
-_NORM_STRIP_TABLE = str.maketrans('', '', string.punctuation + "।۔'-")
+# Translation table used by normalize_sentence. '%' is excluded so the percent
+# sign is preserved rather than stripped.
+_NORM_STRIP_TABLE = str.maketrans('', '', string.punctuation.replace('%', '') + "।۔'-")
 
 
 def _get_normalizer(lang_code):
@@ -79,9 +77,7 @@ def normalize_sentence(sentence, lang_code):
 
 
 def _build_refine_table():
-    # Assembled from constants only, so the resulting translation table is
-    # identical on every build. Run once at import (see _REFINE_TABLE below)
-    # instead of on every refine_sentence call.
+    # Built once at import (see _REFINE_TABLE) and applied by refine_sentence.
     replacements = {
         '॥': ' ',  # ॥
         '।': ' ',  # ।
@@ -101,6 +97,7 @@ def _build_refine_table():
         '‍': '',   # zero width joiner
         '´': '',   # ´
         ',': '',
+        '%': '%',   # preserve percent sign
         '\u200E': '',   # left-to-right mark
         '\u200F': '',   # right-to-left mark
         '“': '',   # “
@@ -114,7 +111,7 @@ def _build_refine_table():
     return str.maketrans(replacements)
 
 
-# Built once at import; refine_sentence just applies it.
+# Built once at import; applied by refine_sentence.
 _REFINE_TABLE = _build_refine_table()
 
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Normalization now preserves the percent sign `%` instead of stripping it. A
+  hypothesis such as `89%` is kept as a single token and can be matched against
+  a lattice variant, rather than being reduced to `89`. This changes normalized
+  output — and therefore scores — for any text containing `%`.
+
 ## [0.1.3] - 2026-07-10
 
 ### Changed

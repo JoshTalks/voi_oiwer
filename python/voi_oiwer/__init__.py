@@ -1,8 +1,8 @@
 """voi_oiwer -- Open-lattice Indic Word Error Rate (OIWER).
 
 Normalization runs in Python (indicnlp); the DP alignment core is a Rust
-extension (``voi_oiwer._oiwer_core``). The public ``oiwer()`` returns exactly
-the same 8-tuple as the original reference implementation.
+extension (``voi_oiwer._oiwer_core``). The public ``oiwer()`` returns an
+8-tuple (see its docstring).
 """
 from ._normalize import (
     lang_codes,
