@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Phrase slots (a reference slot with any multi-word variation) are no longer
+  scored against a variation picked by a whole-sentence word-overlap heuristic
+  when that pick misses the best alignment. The scorer now computes the exact
+  lattice edit distance and, when the heuristic falls short of it, uses the
+  variations of an optimal path. Typical misses were verbatim variations listed
+  first (`पहली पहली`, `में अम्म`) being charged against a hypothesis that matches
+  a cleaner variation (`पहली`, `में`), and `है ना` / `हैं ना` being decided by
+  words elsewhere in the sentence. Scores only go down, and only for affected
+  rows (about 9% of rows on a 108k-case check, 1.6–8.5% fewer errors
+  depending on the set); every other row's output is unchanged.
+
 ## [0.1.4] - 2026-07-13
 
 ### Changed

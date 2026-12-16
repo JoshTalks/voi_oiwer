@@ -12,6 +12,14 @@
 //! Backtrace tie-breaking is substitution/match > insertion > deletion, the DP
 //! selects the first minimal variation, and empty variation slots use the `INF`
 //! sentinel.
+//!
+//! Phrase slots (a slot with any multi-word variation) are expanded to one
+//! variation before the DP, chosen by a whole-sentence word-overlap heuristic.
+//! That choice can miss the variation an optimal alignment would use, so
+//! `optimal_alignment` computes the exact lattice edit distance; when the
+//! heuristic falls short of it, the optimal path's variations are forced and
+//! the alignment is rerun. Where the heuristic is already optimal the output
+//! is unchanged.
 
 use pyo3::prelude::*;
 
@@ -59,7 +67,120 @@ struct CoreResult {
     final_metadata: Vec<Meta>,
 }
 
+fn is_phrase_slot(ref_variations: &[String]) -> bool {
+    ref_variations
+        .iter()
+        .any(|v| v.split_whitespace().count() > 1)
+}
+
+/// Exact lattice edit distance. Every variation of a phrase slot is its own
+/// path of words; single-word slots keep their per-cell choice. Returns the
+/// minimal number of errors and, for each phrase slot, the variation used on
+/// an optimal path (-1 for non-phrase slots). Ties prefer the first-listed
+/// variation and, in the backtrace, substitution/match > insertion > deletion.
+fn optimal_alignment(hypothesis: &[String], refs: &[Vec<String>]) -> (i64, Vec<i64>) {
+    let m = hypothesis.len();
+    let step = |prev: &[i64], word_options: &[&str]| -> Vec<i64> {
+        let mut row = vec![0i64; m + 1];
+        row[0] = prev[0] + 1;
+        for j in 1..=m {
+            let hit = word_options.iter().any(|w| *w == hypothesis[j - 1].as_str());
+            let sub = prev[j - 1] + if hit { 0 } else { 1 };
+            row[j] = sub.min(prev[j] + 1).min(row[j - 1] + 1);
+        }
+        row
+    };
+
+    // rows[s][v] = DP rows of variation v of slot s, entry row first.
+    let mut rows: Vec<Vec<Vec<Vec<i64>>>> = Vec::with_capacity(refs.len());
+    let mut entry: Vec<i64> = (0..=m as i64).collect();
+    for variations in refs {
+        let mut per_var: Vec<Vec<Vec<i64>>> = Vec::new();
+        if is_phrase_slot(variations) {
+            for var in variations {
+                let mut chain = vec![entry.clone()];
+                for w in var.split_whitespace() {
+                    let next = step(chain.last().unwrap(), &[w]);
+                    chain.push(next);
+                }
+                per_var.push(chain);
+            }
+        } else {
+            let opts: Vec<&str> = variations.iter().map(|s| s.as_str()).collect();
+            let next = step(&entry, &opts);
+            per_var.push(vec![entry.clone(), next]);
+        }
+        let mut exit = vec![INF; m + 1];
+        for chain in &per_var {
+            let last = chain.last().unwrap();
+            for j in 0..=m {
+                exit[j] = exit[j].min(last[j]);
+            }
+        }
+        rows.push(per_var);
+        entry = exit;
+    }
+    let best = entry[m];
+
+    // Backtrace: recover the variation of each phrase slot on an optimal path.
+    let mut choice = vec![-1i64; refs.len()];
+    let mut j = m;
+    for s in (0..refs.len()).rev() {
+        let per_var = &rows[s];
+        let target = per_var.iter().map(|c| c.last().unwrap()[j]).min().unwrap();
+        let v = per_var.iter().position(|c| c.last().unwrap()[j] == target).unwrap();
+        if is_phrase_slot(&refs[s]) {
+            choice[s] = v as i64;
+        }
+        let chain = &per_var[v];
+        let words: Vec<Vec<&str>> = if is_phrase_slot(&refs[s]) {
+            refs[s][v].split_whitespace().map(|w| vec![w]).collect()
+        } else {
+            vec![refs[s].iter().map(|x| x.as_str()).collect()]
+        };
+        let mut k = chain.len() - 1;
+        while k > 0 {
+            let (cur, prev) = (&chain[k], &chain[k - 1]);
+            let opts = &words[k - 1];
+            if j > 0 {
+                let hit = opts.iter().any(|w| *w == hypothesis[j - 1].as_str());
+                if cur[j] == prev[j - 1] + if hit { 0 } else { 1 } {
+                    j -= 1;
+                    k -= 1;
+                    continue;
+                }
+                if cur[j] == cur[j - 1] + 1 {
+                    j -= 1;
+                    continue;
+                }
+            }
+            k -= 1; // deletion: cur[j] == prev[j] + 1
+        }
+        // Insertions before this slot are absorbed by the previous slot's rows
+        // (entry rows are already closed under insertion).
+    }
+    (best, choice)
+}
+
 fn oiwer_core(hypothesis: Vec<String>, standardized_reference_lists: Vec<Vec<String>>) -> CoreResult {
+    // The heuristic expansion (unchanged from 0.1.4) is kept and returned
+    // whenever it already reaches the optimal error count, so its output is
+    // bit-identical there. Otherwise the phrase variations of an optimal path
+    // are forced and the same alignment code is rerun.
+    let heuristic = oiwer_core_with(&hypothesis, &standardized_reference_lists, None);
+    let (h_i, h_d, h_s) = heuristic.counts;
+    let (best, choice) = optimal_alignment(&hypothesis, &standardized_reference_lists);
+    if ((h_i + h_d + h_s) as i64) <= best {
+        return heuristic;
+    }
+    oiwer_core_with(&hypothesis, &standardized_reference_lists, Some(&choice))
+}
+
+fn oiwer_core_with(
+    hypothesis: &[String],
+    standardized_reference_lists: &[Vec<String>],
+    forced: Option<&[i64]>,
+) -> CoreResult {
     // ------------------------------------------------------------------
     // 1. Expand phrase references to word level.
     // ------------------------------------------------------------------
@@ -67,28 +188,31 @@ fn oiwer_core(hypothesis: Vec<String>, standardized_reference_lists: Vec<Vec<Str
     let mut expanded_reference_map: Vec<[i64; 3]> = Vec::new();
 
     for (ref_list_index, ref_variations) in standardized_reference_lists.iter().enumerate() {
-        let is_phrase = ref_variations
-            .iter()
-            .any(|v| v.split_whitespace().count() > 1);
+        let is_phrase = is_phrase_slot(ref_variations);
 
         if is_phrase {
             let mut best_var: &str = "";
             let mut best_score: i64 = -1;
             let mut best_var_idx: i64 = -1;
 
-            for (var_idx, var) in ref_variations.iter().enumerate() {
-                let var_words: Vec<&str> = var.split_whitespace().collect();
-                // score = number of hypothesis word-positions whose word is in var_words
-                let mut score: i64 = 0;
-                for hw in &hypothesis {
-                    if var_words.iter().any(|w| *w == hw.as_str()) {
-                        score += 1;
+            if let Some(f) = forced {
+                best_var_idx = f[ref_list_index];
+                best_var = ref_variations[best_var_idx as usize].as_str();
+            } else {
+                for (var_idx, var) in ref_variations.iter().enumerate() {
+                    let var_words: Vec<&str> = var.split_whitespace().collect();
+                    // score = number of hypothesis word-positions whose word is in var_words
+                    let mut score: i64 = 0;
+                    for hw in hypothesis {
+                        if var_words.iter().any(|w| *w == hw.as_str()) {
+                            score += 1;
+                        }
                     }
-                }
-                if score > best_score {
-                    best_score = score;
-                    best_var = var.as_str();
-                    best_var_idx = var_idx as i64;
+                    if score > best_score {
+                        best_score = score;
+                        best_var = var.as_str();
+                        best_var_idx = var_idx as i64;
+                    }
                 }
             }
 
