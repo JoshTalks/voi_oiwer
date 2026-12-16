@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-16
+
 ### Fixed
 - Phrase slots (a reference slot with any multi-word variation) are no longer
   scored against a variation picked by a whole-sentence word-overlap heuristic
@@ -63,7 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Golden test suite; validated bit-for-bit against the reference
   implementation across 14,714 lattices in 15 languages.
 
-[Unreleased]: https://github.com/JoshTalks/voi_oiwer/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/JoshTalks/voi_oiwer/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/JoshTalks/voi_oiwer/releases/tag/v0.1.5
 [0.1.4]: https://github.com/JoshTalks/voi_oiwer/releases/tag/v0.1.4
 [0.1.3]: https://github.com/JoshTalks/voi_oiwer/releases/tag/v0.1.3
 [0.1.2]: https://github.com/JoshTalks/voi_oiwer/releases/tag/v0.1.2
